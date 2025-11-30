@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ผลการค้นหา</title>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+  <header class="nav"><h1>ผลการค้นหา</h1><div><button onclick="window.close()" class="btn-ghost">ปิด</button></div></header>
+  <main class="container">
+    <section class="card">
+      <div class="row">
+        <input id="q" placeholder="คำค้น">
+        <button class="btn-primary" onclick="doSearch()">ค้นหา</button>
+      </div>
+    </section>
+
+    <section id="listArea" class="card" style="margin-top:16px">
+      <div id="list"></div>
+    </section>
+  </main>
+
+<script>
+async function doSearch(q){
+  const keyword = q!==undefined? q: new URLSearchParams(location.search).get('q')||'';
+  document.getElementById('q').value = keyword;
+  const res = await fetch('/customers?search='+encodeURIComponent(keyword), {credentials:'include'});
+  if(!res.ok){ if(res.status===401) return alert('ต้องล็อกอินก่อน'); return; }
+  const data = await res.json();
+  const list = document.getElementById('list'); list.innerHTML='';
+  if(data.length===0){ list.innerHTML = '<div class="muted">ไม่พบผลการค้นหา</div>'; return; }
+  data.forEach(c=>{
+    const remaining = (c.remaining_amount || 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+    const remainingInstall = c.remaining_installments || 0;
+    const div = document.createElement('div'); div.className='item';
+    div.innerHTML = `
+      <div class="item-main">
+        <div>
+          <strong>${c.name}</strong>
+          <div class="muted">${c.phone} • ${c.address || ''}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-weight:600">${Number(c.loan_amount||0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})} บาท</div>
+          <div class="muted">จ่ายแล้ว ${Number(c.paid_amount||0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})} บาท</div>
+        </div>
+      </div>
+
+      <div class="meta">
+        วันที่กู้: ${c.loan_date || '-'} • ยอดคงเหลือ: ${remaining} บาท • ค้าง: ${remainingInstall} งวด
+        <br>ค้นหาล่าสุด: ${c.last_search || '-'} • ถูกค้นหา: ${c.search_count || 0} ครั้ง
+      </div>
+
+      <div style="margin-top:10px; display:flex; gap:8px; justify-content:flex-end">
+        <button class="btn-small" onclick="openDetail(${c.id})">รายละเอียด</button>
+        <button class="btn-small" onclick="edit(${c.id})">แก้ไข</button>
+        <button class="btn-danger" onclick="remove(${c.id})">ลบ</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function openDetail(id){ window.open('/detail?id='+id,'_blank'); }
+
+async function edit(id){
+  const r = await fetch('/customer/'+id, {credentials:'include'});
+  if(!r.ok){ alert('error'); return; }
+  const c = await r.json();
+  // simple prompt-based edit (or you can show modal)
+  const name = prompt('ชื่อ', c.name); if(name===null) return;
+  const phone = prompt('เบอร์', c.phone); if(phone===null) return;
+  const address = prompt('ที่อยู่', c.address); if(address===null) return;
+  const loan_date = prompt('วันที่กู้ (YYYY-MM-DD)', c.loan_date||''); if(loan_date===null) return;
+  const total = prompt('จำนวนงวดทั้งหมด', c.total_install||0); if(total===null) return;
+  const paid = prompt('จ่ายแล้วจำนวนงวด', c.months_paid||0); if(paid===null) return;
+  const loan_amount = prompt('ยอดเงินกู้', c.loan_amount||0); if(loan_amount===null) return;
+  const paid_amount = prompt('ยอดที่จ่ายเป็นเงิน', c.paid_amount||0); if(paid_amount===null) return;
+
+  await fetch('/customer/'+id, {
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    credentials:'include',
+    body: JSON.stringify({
+      name, phone, address, loan_date, total_install: total, months_paid: paid, loan_amount, paid_amount
+    })
+  });
+  doSearch(document.getElementById('q').value);
+}
+
+async function remove(id){
+  if(!confirm('ลบหรือไม่')) return;
+  await fetch('/customer/'+id, {method:'DELETE', credentials:'include'});
+  doSearch(document.getElementById('q').value);
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  const q = new URLSearchParams(location.search).get('q');
+  doSearch(q);
+});
+</script>
+</body>
+</html>

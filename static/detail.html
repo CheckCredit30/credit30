@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>รายละเอียด</title>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+  <header class="nav"><h1>รายละเอียดลูกหนี้</h1></header>
+  <main class="container card" id="content"></main>
+<script>
+async function load(){
+  const id = new URLSearchParams(location.search).get('id');
+  if(!id) return alert('id missing');
+  const r = await fetch('/customer/'+id, {credentials:'include'});
+  if(!r.ok){ if(r.status===401) return location='/'; alert('error'); return; }
+  const c = await r.json();
+  const remaining = (c.remaining_amount || 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const remainingInstall = c.remaining_installments || 0;
+  document.getElementById('content').innerHTML = `
+    <h2>${c.name}</h2>
+    <p>📞 ${c.phone}</p>
+    <p>🏠 ${c.address || '-'}</p>
+    <p>วันที่กู้: ${c.loan_date || '-'}</p>
+    <p>ยอดกู้: ${Number(c.loan_amount||0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})} บาท</p>
+    <p>จ่ายแล้ว (เงิน): ${Number(c.paid_amount||0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})} บาท</p>
+    <p>ยอดคงเหลือ: ${remaining} บาท</p>
+    <p>งวดทั้งหมด: ${c.total_install || 0} งวด</p>
+    <p>จ่ายแล้ว: ${c.months_paid || 0} งวด</p>
+    <p>ค้าง: ${remainingInstall} งวด</p>
+    <p>ค้นหาล่าสุด: ${c.last_search || '-'}</p>
+    <p>จำนวนครั้งที่ค้นหา: ${c.search_count || 0} ครั้ง</p>
+  `;
+}
+load();
+</script>
+</body>
+</html>

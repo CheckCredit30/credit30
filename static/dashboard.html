@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard - ระบบลูกหนี้</title>
+  <link rel="stylesheet" href="static/style.css"> <!-- ถ้ามีไฟล์ style.css อยู่แล้ว -->
+</head>
+<nav>
+  <header class="nav">
+    <nav class="bg-blue-600 text-white p-4 shadow">
+    <h1>ระบบจัดการลูกหนี้</h1>
+    <div class="nav-actions">
+      <button id="logout" class="btn-ghost">ออก</button>
+    </div>
+    </nav>
+  </header>
+</nav>
+
+  <main class="container">
+    <!-- Search bar (เปิดแท็บผลการค้นหา) -->
+    <section class="card">
+      <div class="row">
+        <input id="searchInput" placeholder="พิมพ์คำค้นแล้วกด 'เปิดผลการค้นหา'">
+        <button class="btn-primary" onclick="openResultsTab()">เปิดผลการค้นหา</button>
+      </div>
+    </section>
+
+    <!-- Add customer -->
+    <section class="card" style="margin-top:16px;">
+      <h3>เพิ่มลูกค้า</h3>
+
+      <input id="name" placeholder="ชื่อ">
+      <input id="phone" placeholder="เบอร์">
+      <input id="address" placeholder="ที่อยู่">
+
+      <label>วันที่กู้</label>
+      <input id="loan_date" type="date">
+
+      <label>จำนวนเงินที่กู้ (บาท)</label>
+      <input id="loan_amount" type="number" step="0.01" placeholder="เช่น 15000">
+
+      <label>จำนวนงวดทั้งหมด</label>
+      <input id="total_install" placeholder="จำนวนงวดทั้งหมด (เช่น 12)">
+
+      <label>จ่ายแล้ว (งวด)</label>
+      <input id="months_paid" placeholder="จำนวนงวดที่จ่ายแล้ว">
+
+      <label>จ่ายแล้ว (เป็นเงิน)</label>
+      <input id="paid_amount" type="number" step="0.01" placeholder="ยอดเงินที่จ่ายแล้ว (ถ้ามี)">
+
+      <button class="btn-primary full" onclick="addCustomer()">บันทึก</button>
+    </section>
+  </main>
+
+<script>
+  // logout
+  document.getElementById('logout').onclick = async ()=> {
+    await fetch('/logout', { method:'POST', credentials:'include' });
+    window.location = '/';
+  };
+
+  // open results in new tab (preserves search query)
+  function openResultsTab(){
+    const q = encodeURIComponent(document.getElementById('searchInput').value || '');
+    window.open('/results?q=' + q, '_blank');
+  }
+
+  // add customer -> now includes loan_amount and paid_amount
+  async function addCustomer(){
+    const payload = {
+      name: document.getElementById('name').value.trim(),
+      phone: document.getElementById('phone').value.trim(),
+      address: document.getElementById('address').value.trim(),
+      loan_date: document.getElementById('loan_date').value || '',
+      // NEW: loan amount (as number)
+      loan_amount: parseFloat(document.getElementById('loan_amount').value || 0),
+      // existing fields
+      total_install: parseInt(document.getElementById('total_install').value || 0),
+      months_paid: parseInt(document.getElementById('months_paid').value || 0),
+      // optional: paid amount as number
+      paid_amount: parseFloat(document.getElementById('paid_amount').value || 0)
+    };
+
+    // basic validation (name + phone should not be empty)
+    if(!payload.name){
+      alert('กรุณาใส่ชื่อลูกค้า');
+      return;
+    }
+
+    try {
+      const r = await fetch('/customers', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+
+      if(r.ok){
+        alert('เพิ่มลูกค้าเรียบร้อยแล้ว');
+        // clear form
+        document.getElementById('name').value = '';
+        document.getElementById('phone').value = '';
+        document.getElementById('address').value = '';
+        document.getElementById('loan_date').value = '';
+        document.getElementById('loan_amount').value = '';
+        document.getElementById('total_install').value = '';
+        document.getElementById('months_paid').value = '';
+        document.getElementById('paid_amount').value = '';
+      } else {
+        const j = await r.json().catch(()=>({error:'ไม่สามารถเพิ่มได้'}));
+        alert(j.error || 'เกิดข้อผิดพลาด');
+      }
+    } catch(err){
+      console.error(err);
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อ');
+    }
+  }
+</script>
+</body>
+</html>

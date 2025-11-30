@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Login</title>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body class="page-center">
+  <div class="card login-card">
+    <h2>เข้าสู่ระบบ</h2>
+    <input id="username" placeholder="Username" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="loginBtn" class="btn-primary">เข้าสู่ระบบ</button>
+    
+  </div>
+<script>
+document.getElementById('loginBtn').onclick = async function(){
+  const u = document.getElementById('username').value;
+  const p = document.getElementById('password').value;
+  const res = await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({username:u,password:p})});
+  const j = await res.json();
+  if(res.ok && j.message){ window.location='/dashboard'; }
+  else { alert(j.error || 'Login failed'); }
+}
+</script>
+</body>
+</html>
